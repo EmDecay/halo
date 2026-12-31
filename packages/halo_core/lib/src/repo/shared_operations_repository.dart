@@ -36,6 +36,26 @@ class SharedOperationsRepository {
   /// carries replace what was held; the ones it leaves absent keep theirs.
   Future<void> put(SharedOperationsCompanion row) => db.into(db.sharedOperations).insertOnConflictUpdate(row);
 
+  /// Records the membership LoFi lists for this device, and returns whether
+  /// it did: not where the device holds that operation, deleted or not, with
+  /// no row for it. The operator asked for none there, since a join writes the
+  /// row itself, and the owner listing it chose the uuid: a membership would
+  /// hand them this log, its contacts and its end included. Contacts alone
+  /// count: account sync can deliver them before their operation. Read and
+  /// written in one step, or the log could arrive between the two.
+  Future<bool> putListed(SharedOperationsCompanion membership) => db.transaction(() async {
+    final uuid = membership.uuid.value;
+    if (await get(uuid) == null) {
+      final operation = db.select(db.operations)..where((o) => o.uuid.equals(uuid));
+      final contact = db.select(db.qsos)
+        ..where((q) => q.operation.equals(uuid))
+        ..limit(1);
+      if (await operation.getSingleOrNull() != null || await contact.getSingleOrNull() != null) return false;
+    }
+    await put(membership);
+    return true;
+  });
+
   /// Changes the columns [changes] carries on the row operation [uuid] has.
   Future<void> patch(String uuid, SharedOperationsCompanion changes) => (db.update(db.sharedOperations)..where((s) => s.uuid.equals(uuid))).write(changes);
 

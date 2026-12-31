@@ -714,6 +714,54 @@ void main() {
       expect((await SharedOperationsRepository(db).get(mine.uuid))?.role, 'owner');
     });
 
+    group('of a log held here', () {
+      late String held;
+      setUp(() async {
+        held = (await operations.createFromData({'stationCall': 'N0CALL'})).uuid;
+        transport.answer = (method, _) => method == 'listSharedOperations'
+            ? {
+                'shared_operations': [
+                  {
+                    'operation': {
+                      'uuid': held,
+                      'sharing': {'state': 'shared', 'ownerTag': _owner},
+                    },
+                    'permission': {'level': 'log', 'status': 'active', 'removed': false},
+                  },
+                ],
+              }
+            : const {};
+      });
+
+      // Any other account can share an operation under the uuid of this
+      // account's log. As a membership it sends that log's contacts to the
+      // other owner, and purges it from here when they end the sharing.
+      test('that nobody asked to join, it makes no membership', () async {
+        final contact = await qsos.add(held, {'band': '20m'});
+
+        await sync.runOnce();
+
+        expect(await SharedOperationsRepository(db).get(held), isNull);
+        expect([for (final (m, _) in transport.calls) m], isNot(contains('syncSharedOperation')), reason: 'nothing of it goes to the other owner');
+        expect([for (final q in await qsos.unsyncedBatch(10)) q.uuid], [contact.uuid], reason: 'it still goes to this account');
+      });
+
+      // The traps: a guard that reads only the log undoes the join of a copy
+      // held from before the sharing, and one that tells LoFi `purged` undoes
+      // a join whose grant LoFi pushed before its answer arrived.
+      test('that the operator joins, it stands, though the grant is listed before the answer arrives', () async {
+        await sync.refreshMemberships();
+        expect(transport.payloadsOf('leaveSharedOperation'), isEmpty);
+
+        final repo = SharedOperationsRepository(db);
+        await repo.put(SharedOperationsCompanion.insert(uuid: held, role: 'member', state: 'shared', learnedFrom: 'lofi', status: const Value('pending')));
+        await sync.refreshMemberships();
+
+        final row = await repo.get(held);
+        expect((row?.status, row?.level, row?.ownerTag), ('active', 'log', _owner));
+      });
+    });
+
     test("hands on each shared operation's push channel as rows come and go", () async {
       final channels = <Map<String, String>>[];
       final watched = SharedOperationSync(db: db, operations: operations, qsos: qsos, transport: transport.call, settings: settings, onChannels: channels.add);

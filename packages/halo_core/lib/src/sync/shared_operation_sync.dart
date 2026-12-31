@@ -375,7 +375,8 @@ class SharedOperationSync {
   /// this device: new, re-levelled, removed, ended and waiting alike. A row
   /// LoFi does not list is left as it is: a membership learned over a peer
   /// link stands while LoFi has not heard of it (§6.3), and an operation its
-  /// owner deleted is said so by its own round. Read leniently: an entry this
+  /// owner deleted is said so by its own round. One of a log this device holds
+  /// and did not ask to join is passed over. Read leniently: an entry this
   /// build cannot read is skipped, not the listing.
   Future<void> refreshMemberships() async {
     final response = await transport(Hooks.syncTransportListSharedOperations, const {});
@@ -414,7 +415,7 @@ class SharedOperationSync {
       // not taken yet, stands over LoFi's older word until it has (§6.6).
       final deviceTag = db.recordMaker?.call()?.deviceTag;
       final ahead = deviceTag != null && await shared.memberDirty(uuid, deviceTag);
-      await shared.put(
+      final taken = await shared.putListed(
         SharedOperationsCompanion(
           uuid: Value(uuid),
           role: const Value('member'),
@@ -428,6 +429,10 @@ class SharedOperationSync {
           unknownToLofiSinceMillis: const Value(null),
         ),
       );
+      // LoFi is not told: a join still waiting for its answer looks the same
+      // here, since LoFi's push of the grant can outrun it, and a `purged`
+      // would undo it. The refresh after the join's own row takes the entry.
+      if (!taken) continue;
       // Read and written in one step: an answer to the offer made while the
       // listing was on its way must not be written over.
       await db.transaction(() async {

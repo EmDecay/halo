@@ -846,7 +846,13 @@ file meets that refusal rather than going elsewhere unexplained.
   event arrives. A device holding none reads it at start and every 15
   minutes, for a grant whose push it missed while offline, rather than
   adding a request to every device's every loop. The owner's devices read
-  the member rows of each operation they share at the same moments.
+  the member rows of each operation they share at the same moments. An
+  entry for a log the device holds with no membership in it makes none: the
+  operator asked to join nothing there, and a join they did ask for, through
+  LoFi or a device nearby, has recorded its own (§5.3). The device says
+  nothing of it to LoFi: a join whose answer is still on its way looks the
+  same, and the next refresh takes the entry once the join is recorded. A
+  join whose answer was lost is asked for again.
 - **A membership learned over a peer link** stands while LoFi has not heard of
   it: LoFi not knowing it usually means only that no device holding the row has
   synced yet. It ends when a row says the device was removed or the sharing

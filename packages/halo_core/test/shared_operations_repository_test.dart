@@ -71,4 +71,29 @@ void main() {
   test('a member row that names no device is refused rather than stored under an empty key', () async {
     expect(() => shared.putMember('op-1', {'status': 'active'}, synced: false), throwsArgumentError);
   });
+
+  test('a listed membership is taken where nothing is held or one stands, and over no log held without one', () async {
+    // A listing taken over a held log hands it to the listing's owner, who may
+    // then delete it from here.
+    Future<String> held() async => (await operations.createFromData({'stationCall': 'KI2D'})).uuid;
+    final deleted = await held();
+    await operations.softDelete(deleted);
+    await QsosRepository(db).mergeFromSync([
+      {'uuid': 'q1', 'operation': 'contacts-first', 'band': '20m', 'updatedAtMillis': 1000},
+      {'uuid': 'q2', 'operation': 'contacts-first', 'band': '20m', 'updatedAtMillis': 1000},
+    ]);
+    final joined = await held();
+    await shared.put(role(joined));
+
+    for (final (uuid, taken, reason) in [
+      (await held(), false, 'a log nobody asked to join'),
+      (deleted, false, 'deleted, and still able to be restored'),
+      ('contacts-first', false, 'its contacts here before it'),
+      (joined, true, 'the operator joined it'),
+      ('not-here', true, 'nothing held'),
+    ]) {
+      expect(await shared.putListed(role(uuid)), taken, reason: reason);
+      expect((await shared.get(uuid))?.role, taken ? 'member' : null, reason: reason);
+    }
+  });
 }
