@@ -375,8 +375,9 @@ class SharedOperationSync {
   /// this device: new, re-levelled, removed, ended and waiting alike. A row
   /// LoFi does not list is left as it is: a membership learned over a peer
   /// link stands while LoFi has not heard of it (§6.3), and an operation its
-  /// owner deleted is said so by its own round. Read leniently: an entry this
-  /// build cannot read is skipped, not the listing.
+  /// owner deleted is said so by its own round. One of an operation this
+  /// device holds as its own is not taken, and LoFi is told so. Read
+  /// leniently: an entry this build cannot read is skipped, not the listing.
   Future<void> refreshMemberships() async {
     final response = await transport(Hooks.syncTransportListSharedOperations, const {});
     if (response['error'] != null) {
@@ -414,7 +415,7 @@ class SharedOperationSync {
       // not taken yet, stands over LoFi's older word until it has (§6.6).
       final deviceTag = db.recordMaker?.call()?.deviceTag;
       final ahead = deviceTag != null && await shared.memberDirty(uuid, deviceTag);
-      await shared.put(
+      final own = await shared.join(
         SharedOperationsCompanion(
           uuid: Value(uuid),
           role: const Value('member'),
@@ -428,6 +429,16 @@ class SharedOperationSync {
           unknownToLofiSinceMillis: const Value(null),
         ),
       );
+      if (own != null) {
+        // A log of this account's under no sharing is not another's for
+        // being listed (§5.3). Kept with the purged ones, so a log cleared by
+        // a full resync does not let the listing in before it is back.
+        if (own == 'own_copy') {
+          await _rememberPurged(uuid, purged: true);
+          await _tellPurged(uuid);
+        }
+        continue;
+      }
       // Read and written in one step: an answer to the offer made while the
       // listing was on its way must not be written over.
       await db.transaction(() async {

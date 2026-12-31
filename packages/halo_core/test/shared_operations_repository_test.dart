@@ -71,4 +71,34 @@ void main() {
   test('a member row that names no device is refused rather than stored under an empty key', () async {
     expect(() => shared.putMember('op-1', {'status': 'active'}, synced: false), throwsArgumentError);
   });
+
+  // Every writer of a membership goes through `join`, so a log it reads as
+  // another's is one the other owner is sent, and may delete from here.
+  test('a membership is refused over anything this device holds without one, whoever its record names', () async {
+    const mine = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1';
+    const theirs = 'b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2';
+    db.recordMaker = () => (deviceTag: 'd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4', accountTag: mine);
+    Future<String> held(Object? sharing) async => (await operations.createFromData({'stationCall': 'KI2D', 'sharing': ?sharing})).uuid;
+
+    final deleted = await held(null);
+    await operations.softDelete(deleted);
+    await QsosRepository(db).mergeFromSync([
+      {'uuid': 'q1', 'operation': 'contacts-first', 'band': '20m', 'updatedAtMillis': 1000},
+    ]);
+    final owned = await held(null);
+    await shared.put(role(owned, role: 'owner'));
+
+    for (final (uuid, refusal, reason) in [
+      (await held(null), 'own_copy', 'under no sharing'),
+      (deleted, 'own_copy', 'deleted, and still able to be restored'),
+      ('contacts-first', 'own_copy', 'its contacts here before it'),
+      (owned, 'own_operation', 'shared from here'),
+      (await held({'state': 'shared', 'ownerTag': mine}), 'own_operation', "shared from another of the account's devices"),
+      (await held({'state': 'shared', 'ownerTag': theirs}), 'own_copy', 'under a name a peer can have put on it'),
+      ('not-here', null, 'nothing held'),
+    ]) {
+      expect(await shared.join(role(uuid)), refusal, reason: reason);
+      expect((await shared.get(uuid))?.role, uuid == owned ? 'owner' : (refusal == null ? 'member' : null), reason: reason);
+    }
+  });
 }

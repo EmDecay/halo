@@ -1094,11 +1094,12 @@ class PeerSession {
         // A membership that ended, by LoFi never hearing of it among other
         // ways, is a new one when joined again: kept with its old clock, the
         // 7-day rule (§6.3) would end it again at the next 404.
-        await shared.put(
+        final refusal = await shared.join(
           held == null || held.state != 'shared'
               ? membership
               : membership.copyWith(learnedFrom: Value(held.learnedFrom), unknownToLofiSinceMillis: Value(held.unknownToLofiSinceMillis)),
         );
+        if (refusal != null) return _answered(asked, PeerMessage.joinRefused(refusal));
         // The request this device filed is its own change, kept to carry up:
         // until LoFi has it, it stands over LoFi's older word on the row
         // (§6.6), or a decline LoFi still lists from an earlier request is
@@ -1149,8 +1150,8 @@ class PeerSession {
     final said = membership.ownerTag.value;
     final known = await SharedOperationsRepository(db).ownerTagOf(uuid);
     if (held?.role == 'owner' || localAccountTag != null && (said == localAccountTag || known == localAccountTag)) return 'own_operation';
-    // One held under no sharing names no owner, so the answer stands: two
-    // accounts can hold copies of one log, and joining makes it one again.
+    // One held under no sharing names no owner either: whether it is this
+    // account's is for `SharedOperationsRepository.join`.
     return known == null || said == known ? null : 'unexpected';
   }
 

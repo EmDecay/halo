@@ -688,7 +688,7 @@ device and an owner's or manager's device share a peer link, LAN or BLE.
    own row changes. One for an operation shared from the device's own
    account is refused there as `own_operation`, whatever the answer says of
    its owner, since the answering device chose which operation it put on the
-   air. A copy held under no sharing does not stand in the way of a join. An admitted device gets a `SharedOperations` row from it
+   air. An admitted device gets a `SharedOperations` row from it
    and is served the operation at its level (§6.6).
 5. The row travels to the owner's and managers' other devices over peer
    links (§6.6), and up to LoFi from the first of them to sync (§6.3). From
@@ -698,6 +698,17 @@ device and an owner's or manager's device share a peer link, LAN or BLE.
 A site with no internet at all still takes new members, and every contact
 reaches LoFi through the first device holding it that gets online (§6.4).
 What waits for the internet is a member's own sync with LoFi, and the copy.
+
+**A log the device already holds as its own**, with no role in its sharing
+(§6.1), deleted or not, is not joined, whoever answers, LoFi or a device
+nearby. It is the device's own whatever owner its record names: a membership
+is recorded before the log it brings, so none brought this one, and any
+device let into the operator's group can put another owner's name on it. Two
+accounts can hold one log from before it was shared, but the uuid is the
+sharer's word, and a membership hands the log to the sharer: its contacts go
+to them (§6.4), and the end of the sharing, which takes it off this device
+(§6.7), is theirs to decide. The joining device refuses with `own_copy`, a
+code of its own that no answer carries.
 
 ## 6. HaLo
 
@@ -846,7 +857,11 @@ file meets that refusal rather than going elsewhere unexplained.
   event arrives. A device holding none reads it at start and every 15
   minutes, for a grant whose push it missed while offline, rather than
   adding a request to every device's every loop. The owner's devices read
-  the member rows of each operation they share at the same moments.
+  the member rows of each operation they share at the same moments. An
+  entry for a log this device holds as its own (§5.3) makes no membership:
+  the device answers it with `{purged: true}` (§4.4), and keeps its uuid as
+  it keeps a purged one's (§6.7), so clearing the log for a full resync does
+  not let the entry in.
 - **A membership learned over a peer link** stands while LoFi has not heard of
   it: LoFi not knowing it usually means only that no device holding the row has
   synced yet. It ends when a row says the device was removed or the sharing
@@ -1326,7 +1341,8 @@ through LoFi if not (§5.3). The command answers in the status bar:
   removal or a new request takes down the notice of a decision;
 - refused: no live sharing has that code; the code is no longer the current
   one; too many tries, with when to try again; this device was removed from
-  it; or it is this account's own operation;
+  it; it is this account's own operation; or this device already holds it in
+  its operator's own logs (§5.3);
 - no device nearby has the code and LoFi can't be reached: it says both,
   and with peer sync off, only that LoFi can't be reached;
 - a device nearby has the code but does not respond in time: it says so,

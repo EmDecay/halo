@@ -411,7 +411,8 @@ class PeerMessage {
 
   /// A request refused before any decision, with LoFi's refusal codes
   /// (`unknown_code`, `removed`, `rate_limited`, `own_operation`,
-  /// `no_account`) and, when rate-limited, how many seconds to wait.
+  /// `no_account`) and, when rate-limited, how many seconds to wait. The
+  /// joining device's own refusal of the answer, `own_copy`, is never sent.
   static PeerMessage joinRefused(String code, {int? retryAfter}) => PeerMessage(PeerMessageType.joined, {'code': code, 'retryAfter': ?retryAfter});
 
   /// The member rows a `members` message carries; unreadable entries left out.

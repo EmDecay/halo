@@ -36,6 +36,40 @@ class SharedOperationsRepository {
   /// carries replace what was held; the ones it leaves absent keep theirs.
   Future<void> put(SharedOperationsCompanion row) => db.into(db.sharedOperations).insertOnConflictUpdate(row);
 
+  /// Records [membership] in another account's operation, and answers null; or
+  /// records nothing and says why not ([heldAsOwn]). The one way in, whoever
+  /// brings it: the other side chose the uuid, and a membership hands it the
+  /// log, contacts and end included. Asked and written in one step, or the log
+  /// could arrive by account sync between the two.
+  Future<String?> join(SharedOperationsCompanion membership) => db.transaction(() async {
+    final own = await heldAsOwn(membership.uuid.value);
+    if (own == null) await put(membership);
+    return own;
+  });
+
+  /// Why operation [uuid] is this account's already, or null when it is not:
+  /// `own_operation` when it is shared from this account, and `own_copy` when
+  /// this device holds it otherwise with no role in it (§5.3), deleted or not.
+  /// A record naming another owner is held that way too: no membership brought
+  /// it, and a peer can have put the name there. Contacts alone count: account
+  /// sync can deliver them before their operation. One held as a member is not
+  /// asked about again.
+  Future<String?> heldAsOwn(String uuid) async {
+    final row = await get(uuid);
+    if (row != null) return row.role == 'owner' ? 'own_operation' : null;
+    final record = await (db.select(db.operations)..where((o) => o.uuid.equals(uuid))).getSingleOrNull();
+    if (record != null) {
+      final ownerTag = _sharingOwnerOf(record);
+      return ownerTag != null && ownerTag == db.recordMaker?.call()?.accountTag ? 'own_operation' : 'own_copy';
+    }
+    final contacts =
+        await (db.select(db.qsos)
+              ..where((q) => q.operation.equals(uuid))
+              ..limit(1))
+            .get();
+    return contacts.isEmpty ? null : 'own_copy';
+  }
+
   /// Changes the columns [changes] carries on the row operation [uuid] has.
   Future<void> patch(String uuid, SharedOperationsCompanion changes) => (db.update(db.sharedOperations)..where((s) => s.uuid.equals(uuid))).write(changes);
 
@@ -190,14 +224,7 @@ class SharedOperationsRepository {
     if (row?.ownerTag case final tag? when tag.isNotEmpty) return tag;
     final record = await (db.select(db.operations)..where((o) => o.uuid.equals(operationUuid))).getSingleOrNull();
     if (record != null) {
-      try {
-        final data = jsonDecode(record.data);
-        final sharing = data is Map ? data['sharing'] : null;
-        final tag = sharing is Map ? sharing['ownerTag'] : null;
-        if (tag is String && tag.isNotEmpty) return tag;
-      } on FormatException {
-        // An unreadable record names no owner.
-      }
+      if (_sharingOwnerOf(record) case final tag?) return tag;
     }
     final account = db.recordMaker?.call()?.accountTag;
     if (await recovering(operationUuid, account)) return account;
@@ -240,6 +267,19 @@ class SharedOperationsRepository {
             updatedAtMillis: Value(_latestStamp(row)),
           ),
         );
+  }
+}
+
+/// The account [record]'s `sharing` says the operation is shared from. Null
+/// for one under no sharing; an unreadable record names no owner either.
+String? _sharingOwnerOf(OperationRow record) {
+  try {
+    final data = jsonDecode(record.data);
+    final sharing = data is Map ? data['sharing'] : null;
+    final tag = sharing is Map ? sharing['ownerTag'] : null;
+    return tag is String && tag.isNotEmpty ? tag : null;
+  } on FormatException {
+    return null;
   }
 }
 

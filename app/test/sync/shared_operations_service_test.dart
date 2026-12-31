@@ -163,6 +163,23 @@ void main() {
     }
   });
 
+  test("a log this device holds as its own is not joined on the answer's word, and the operator hears why", () async {
+    final harness = await makeHaLoServices(
+      stubs: {
+        'syncTransport:null:joinSharedOperation': (Object? _) => {'shared_operation': _entry()},
+      },
+    );
+    await harness.services.operations.mergeFromSync([
+      {'uuid': _uuid, 'stationCall': 'N0CALL', 'updatedAtMillis': 1000},
+    ]);
+
+    final outcome = await harness.services.sharedOps.join('K7Q2XM');
+
+    expect((outcome.state, outcome.code), (JoinState.refused, 'own_copy'));
+    expect(joinOutcomeText(outcome), t.sharedOperations.ownCopy);
+    expect(await harness.services.sharedOperations.get(_uuid), isNull);
+  });
+
   test('a membership LoFi answers with is no longer one it has not heard of', () async {
     final harness = await makeHaLoServices(
       stubs: {

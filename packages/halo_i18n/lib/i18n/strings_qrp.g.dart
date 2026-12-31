@@ -1853,6 +1853,7 @@ class _Translations$sharedOperations$qrp extends Translations$sharedOperations$e
 		other: 'too many tries. try again in ${count} minutes',
 	);
 	@override String get ownOperation => 'that is one of your operations';
+	@override String get ownCopy => 'you did not join: this device already has that operation in your own logs';
 	@override String get unexpected => 'could not join: the response was not understood';
 	@override String get noAccount => 'turn on sync in settings to join a shared operation';
 	@override String failed({required Object error}) => 'could not join: ${error}';
@@ -10792,6 +10793,7 @@ extension on TranslationsQrp {
 			'sharedOperations.rateLimited' => 'too many tries. try again later',
 			'sharedOperations.rateLimitedFor' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('qrp'))(count, one: 'too many tries. try again in ${count} minute', other: 'too many tries. try again in ${count} minutes', ), 
 			'sharedOperations.ownOperation' => 'that is one of your operations',
+			'sharedOperations.ownCopy' => 'you did not join: this device already has that operation in your own logs',
 			'sharedOperations.unexpected' => 'could not join: the response was not understood',
 			'sharedOperations.noAccount' => 'turn on sync in settings to join a shared operation',
 			'sharedOperations.failed' => ({required Object error}) => 'could not join: ${error}',
@@ -11011,9 +11013,9 @@ extension on TranslationsQrp {
 			'wrapped.support.sharingHelps' => 'not today? sharing your wrapped helps too.',
 			'wrapped.support.become' => ({required Object year}) => 'become a ${year} supporter',
 			'wrapped.support.contributeMore' => 'contribute more',
-			'wrapped.notice.title' => 'it\'s time to reflect',
 			_ => null,
 		} ?? switch (path) {
+			'wrapped.notice.title' => 'it\'s time to reflect',
 			'wrapped.notice.text' => ({required Object year}) => 'on your ${year}',
 			'wrapped.notice.go' => 'let\'s go!',
 			'wrapped.settingsRow.title' => ({required Object year}) => '${year} wrapped',

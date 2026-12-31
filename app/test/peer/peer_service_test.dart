@@ -612,8 +612,9 @@ void main() {
 
   peerTest('a join goes to the device nearby with the code on the air, dialled even by the higher id, with no pairing asked', () async {
     // §5.3: no internet needed. B is the higher id and A hears no
-    // announcements, so nothing would link them but the join itself.
-    final op = await sharedOperation();
+    // announcements, so nothing would link them but the join itself. B does
+    // not hold the operation: a log of its own is not joined.
+    final op = (await deviceA.operations.create(stationCall: 'KI2D', userTitle: 'Park')).uuid;
     deviceA.accountTag = 'owner-account';
     deviceB.accountTag = 'member-account';
     deviceA.db.recordMaker = () => (deviceTag: 'a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0', accountTag: 'owner-account');

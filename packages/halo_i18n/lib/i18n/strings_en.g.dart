@@ -4218,6 +4218,9 @@ class Translations$sharedOperations$en {
 	/// en: 'That is one of your operations'
 	String get ownOperation => 'That is one of your operations';
 
+	/// en: 'You did not join: this device already has that operation in your own logs'
+	String get ownCopy => 'You did not join: this device already has that operation in your own logs';
+
 	/// en: 'Could not join: the response was not understood'
 	String get unexpected => 'Could not join: the response was not understood';
 
@@ -19039,6 +19042,7 @@ extension on Translations {
 			'sharedOperations.rateLimited' => 'Too many tries. Try again later',
 			'sharedOperations.rateLimitedFor' => ({required num count}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(count, one: 'Too many tries. Try again in ${count} minute', other: 'Too many tries. Try again in ${count} minutes', ), 
 			'sharedOperations.ownOperation' => 'That is one of your operations',
+			'sharedOperations.ownCopy' => 'You did not join: this device already has that operation in your own logs',
 			'sharedOperations.unexpected' => 'Could not join: the response was not understood',
 			'sharedOperations.noAccount' => 'Turn on sync in Settings to join a shared operation',
 			'sharedOperations.failed' => ({required Object error}) => 'Could not join: ${error}',
@@ -19258,9 +19262,9 @@ extension on Translations {
 			'wrapped.support.sharingHelps' => 'Not today? Sharing your Wrapped helps too.',
 			'wrapped.support.become' => ({required Object year}) => 'Become a ${year} Supporter',
 			'wrapped.support.contributeMore' => 'Contribute more',
-			'wrapped.notice.title' => 'It\'s time to reflect',
 			_ => null,
 		} ?? switch (path) {
+			'wrapped.notice.title' => 'It\'s time to reflect',
 			'wrapped.notice.text' => ({required Object year}) => 'on your ${year}',
 			'wrapped.notice.go' => 'Let\'s go!',
 			'wrapped.settingsRow.title' => ({required Object year}) => '${year} Wrapped',

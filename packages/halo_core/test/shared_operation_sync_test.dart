@@ -714,6 +714,42 @@ void main() {
       expect((await SharedOperationsRepository(db).get(mine.uuid))?.role, 'owner');
     });
 
+    // Any other account can share an operation under the uuid of this
+    // account's log. As a membership it sends that log's contacts to the
+    // other owner, and purges it from here when they end the sharing.
+    test("makes no membership of this account's own log, and LoFi hears that this device is out of it", () async {
+      final mine = await operations.createFromData({'stationCall': 'N0CALL'});
+      final contact = await qsos.add(mine.uuid, {'band': '20m'});
+      transport.answer = (method, _) => method == 'listSharedOperations'
+          ? {
+              'shared_operations': [
+                {
+                  'operation': {
+                    'uuid': mine.uuid,
+                    'sharing': {'state': 'shared', 'ownerTag': _owner},
+                  },
+                  'permission': {'level': 'log', 'status': 'active', 'removed': false},
+                },
+              ],
+            }
+          : const {};
+
+      await sync.runOnce();
+
+      final repo = SharedOperationsRepository(db);
+      expect(await repo.get(mine.uuid), isNull);
+      expect([for (final (m, _) in transport.calls) m], isNot(contains('syncSharedOperation')), reason: 'nothing of it goes to the other owner');
+      expect([for (final q in await qsos.unsyncedBatch(10)) q.uuid], [contact.uuid], reason: 'it still goes to this account');
+      expect(transport.payloadsOf('leaveSharedOperation'), [
+        {'uuid': mine.uuid, 'purged': true},
+      ]);
+
+      // Still listed while a full resync has the log cleared.
+      await operations.backupAndClearAll('resync');
+      await sync.refreshMemberships();
+      expect(await repo.get(mine.uuid), isNull);
+    });
+
     test("hands on each shared operation's push channel as rows come and go", () async {
       final channels = <Map<String, String>>[];
       final watched = SharedOperationSync(db: db, operations: operations, qsos: qsos, transport: transport.call, settings: settings, onChannels: channels.add);

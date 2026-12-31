@@ -1067,13 +1067,36 @@ void main() {
       }
     });
 
-    test('a copy held under no sharing does not keep the device from joining', () async {
-      // Two accounts can hold one log from before it was shared. Refused as
-      // this device's own, the join would be possible only through LoFi.
+    test('a copy held under no sharing keeps the device from joining', () async {
+      // Two accounts can hold one log from before it was shared. The peer
+      // chose the uuid, though: taken on its word, the join hands it any log
+      // this device holds.
       final copy = await joiner.operations.createFromData({'stationCall': 'N0CALL'});
-      expect((await joinedWith(joiner, copy.uuid))?.fields['shared_operation'], isNotNull);
-      expect((await joiner.shared.get(copy.uuid))?.ownerTag, _ownerAccount);
+      expect((await joinedWith(joiner, copy.uuid))?.fields['code'], 'own_copy');
+      expect(await joiner.shared.get(copy.uuid), isNull);
     });
+
+    // Any device can say hello as one of this account's, and one signed in to
+    // nothing can be let into the group: both are taken from as the operator's
+    // own, `sharing` and all.
+    for (final (peer, tag, paired) in [("on this account's tag", _strangerAccount, false), ('signed in to nothing', null, true)]) {
+      test("a peer $peer that names another owner on this device's own log does not get it joined as theirs", () async {
+        await joiner.operations.mergeFromSync([
+          {'uuid': op, 'stationCall': 'N0CALL', 'updatedAtMillis': 1000},
+        ]);
+        final (_, links) = await handDriven(joiner, deviceTag: _ownerDevice, accountTag: tag, paired: paired);
+        links.b.send(PeerMessage.trusted().encode());
+        await settle();
+        final sharing = {'state': 'shared', 'ownerTag': _ownerAccount};
+        await feed(links, [
+          ('operation', {'uuid': op, 'stationCall': 'N0CALL', 'updatedAtMillis': 2000, 'sharing': sharing}),
+        ]);
+        expect((await joiner.operations.get(op))!.data['sharing'], sharing, reason: 'precondition: the name is taken');
+
+        expect((await joinedWith(joiner, op))?.fields['code'], 'own_copy');
+        expect(await joiner.shared.get(op), isNull);
+      });
+    }
 
     test("an operation of this account's stays its own, and the operator hears that it is", () async {
       // Held as a member's, it would leave account sync.

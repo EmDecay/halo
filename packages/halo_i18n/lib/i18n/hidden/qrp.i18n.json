@@ -4615,6 +4615,7 @@
       "other": "too many tries. try again in ${count} minutes"
     },
     "ownOperation": "that is one of your operations",
+    "ownCopy": "you did not join: this device already has that operation in your own logs",
     "unexpected": "could not join: the response was not understood",
     "noAccount": "turn on sync in settings to join a shared operation",
     "failed": "could not join: ${error}",

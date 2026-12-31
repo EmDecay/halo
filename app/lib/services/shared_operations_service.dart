@@ -109,7 +109,8 @@ extension SharedOperationsServices on HaLoServices {
 /// auto-admit lets a viewer in; [JoinState.asked], waiting on the owner or a
 /// manager; [JoinState.refused] by LoFi or the device nearby, with its [code] (`unknown_code`,
 /// `removed`, `rate_limited`, `own_operation`, `no_account`, or `unexpected`
-/// for an answer this app cannot read) and [error] text; or
+/// for an answer this app cannot read) and [error] text, or by this device,
+/// with `own_copy`, as it holds that operation as its own log; or
 /// [JoinState.unavailable], when no device nearby admitted or filed the
 /// request and the sync server could not be asked either, with [code]
 /// `no_nearby` when no device nearby has the code on the air, and
@@ -157,8 +158,10 @@ class SharedOperationsService {
     if (result == null) return _outcome(JoinState.unavailable, code: asked == null ? null : (unanswered ? 'no_answer' : 'no_nearby'));
     final (:outcome, :membership) = _read(result);
     if (unanswered && outcome.code == 'unknown_code') return _outcome(JoinState.unavailable, code: 'no_answer');
-    if (membership != null) await repository.put(membership);
-    return outcome;
+    // LoFi keeps a request this device refuses: the next membership refresh,
+    // which takes no such entry, tells it so.
+    final own = membership == null ? null : await repository.join(membership);
+    return own == null ? outcome : _outcome(JoinState.refused, code: own);
   }
 }
 
@@ -226,6 +229,7 @@ String joinOutcomeText(JoinOutcome outcome) {
       'rate_limited' when retryAfter != null => strings.rateLimitedFor(count: (retryAfter.inSeconds / 60).ceil()),
       'rate_limited' => strings.rateLimited,
       'own_operation' => strings.ownOperation,
+      'own_copy' => strings.ownCopy,
       'no_account' => strings.noAccount,
       'unexpected' => strings.unexpected,
       _ => strings.failed(error: outcome.error ?? ''),
